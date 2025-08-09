@@ -1,4 +1,4 @@
-# RAG Demo (Groq-ready) — For ML Engineer (1-2 years)
+# RAG Demo using API
 
 This repository contains a minimal Retrieval-Augmented Generation (RAG) demo that:
 - ingests a PDF (text, tables, figures),
@@ -12,7 +12,6 @@ This repository contains a minimal Retrieval-Augmented Generation (RAG) demo tha
 - query.py   : Retrieve top-k chunks for a query and call Groq to generate an answer.
 - utils.py   : Helper functions for chunking & serialization.
 - requirements.txt : Python libs to install.
-- RAG_Assessment_Methods_and_Reasoning.pdf : Methods & reasoning PDF included.
 
 ## Quick usage
 1. Install dependencies:

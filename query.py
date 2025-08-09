@@ -1,4 +1,4 @@
-"""Retrieve top-k chunks for a query and prepare an LLM prompt using Groq API.
+"""Retrieve top-k chunks for a query and prepare an LLM prompt.
 Usage:
     python query.py --index_dir ./index_data --query "What were iPhone net sales?" --k 5
 """
