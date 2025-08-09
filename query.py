@@ -1,79 +1,46 @@
-"""Retrieve top-k chunks for a query and prepare an LLM prompt.
-Usage:
-    python query.py --index_dir ./index_data --query "What were iPhone net sales?" --k 5
-"""
-import argparse, os, json
-import numpy as np
+import argparse, os, json, numpy as np
 from sentence_transformers import SentenceTransformer
 import faiss
-from groq import Groq
+from llama_cpp import Llama
 
 def load_index(index_dir):
     idx = faiss.read_index(os.path.join(index_dir, 'index.faiss'))
-    with open(os.path.join(index_dir, 'metadata.json'), 'r', encoding='utf-8') as f:
-        meta = json.load(f)
+    meta = json.load(open(os.path.join(index_dir, 'metadata.json'), 'r', encoding='utf-8'))
     return idx, meta
 
-def retrieve(query, idx, meta, model, k=5):
-    qv = model.encode([query])
-    qv = np.array(qv).astype('float32')
+def retrieve(query, idx, meta, embed_model, k=5):
+    qv = np.array(embed_model.encode([query])).astype('float32')
     faiss.normalize_L2(qv)
-    D, I = idx.search(qv, k)
-    results = []
-    for i in I[0]:
-        results.append(meta[i])
-    return results
+    _, I = idx.search(qv, k)
+    return [meta[i] for i in I[0]]
 
-def make_prompt(query, retrieved):
-    ctx = ''
-    for r in retrieved:
-        ctx += f"---\nSource: {r['id']} (page {r.get('page')}, type={r.get('type')})\n{r['text']}\n"
-    instr = ("Answer the question using ONLY the above sources. If the answer is not present, reply: 'I don't know based on the document.' Cite sources like (page 5) or (table page-15).\n\n")
-    prompt = instr + "CONTEXT:\n" + ctx + "\nQUESTION:\n" + query
-    return prompt
+def make_prompt(query, docs):
+    context = ""
+    for d in docs:
+        context += f"---\nSource: {d['id']} (page {d['page']}, type={d['type']})\n{d['text']}\n"
+    return (f"Use only the above context to answer the question. "
+            f"If not found, reply: 'I don't know based on the document.'\n\n"
+            f"{context}\nQuestion: {query}\nAnswer:")
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--index_dir', required=True)
     parser.add_argument('--query', required=True)
-    parser.add_argument('--k', type=int, default=5)
+    parser.add_argument('--model_path', required=True)
+    parser.add_argument('--k', type=int, default=2)
     args = parser.parse_args()
 
-    # Load index
     idx, meta = load_index(args.index_dir)
-    model = SentenceTransformer('all-MiniLM-L6-v2')
+    embed_model = SentenceTransformer('all-MiniLM-L6-v2')
+    docs = retrieve(args.query, idx, meta, embed_model, k=args.k)
+    prompt = make_prompt(args.query, docs)
 
-    # Retrieve context
-    retrieved = retrieve(args.query, idx, meta, model, k=args.k)
-    prompt = make_prompt(args.query, retrieved)
+    llm = Llama(model_path=args.model_path, n_ctx=2048, n_threads=8, verbose=False)
+    output = llm(prompt, max_tokens=512, temperature=0.0, stop=["</s>"])
 
-    # Print retrieved prompt and sources
-    print('\n=== Query TO LLM ===\n')
-    print(args.query)  # limit output length
-    print('\n=== SOURCES ===\n')
-    for r in retrieved:
-        print(f"- {r['id']} (page {r.get('page')}, type={r.get('type')})")
+    print("\n=== ANSWER ===\n")
+    print(output["choices"][0]["text"])
 
-    # Groq API integration
-    api_key = os.environ.get("GROQ_API_KEY")
-    if not api_key:
-        raise ValueError("Please set your GROQ_API_KEY environment variable.")
-
-    client = Groq(api_key=api_key)
-    chat_completion = client.chat.completions.create(
-        messages=[
-            {
-                "role": "system",
-                "content": "You are a helpful assistant. Use only the provided context."
-            },
-            {
-                "role": "user",
-                "content": prompt
-            }
-        ],
-        model="llama-3.3-70b-versatile",
-        temperature=0
-    )
-
-    print("\n=== GROQ ANSWER ===\n")
-    print(chat_completion.choices[0].message.content)
+    print("\n=== SOURCES ===")
+    for d in docs:
+        print(f"- {d['id']} (page {d['page']}, type={d['type']})")

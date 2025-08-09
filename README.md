@@ -1,32 +1,27 @@
-# RAG Demo using API
+# RAG Demo (Offline, Local LLM)
 
-This repository contains a minimal Retrieval-Augmented Generation (RAG) demo that:
-- ingests a PDF (text, tables, figures),
-- chunks content and saves metadata,
-- builds an embeddings index (FAISS) using sentence-transformers,
-- answers queries by retrieving top-k chunks and calling Groq LLM.
+Retrieval-Augmented Generation (RAG) pipeline using:
+- PyMuPDF & pdfplumber for PDF parsing
+- sentence-transformers for embeddings
+- FAISS for retrieval
+- Local inference with LLM model (e.g., Mistral/LLaMA)
 
-## Files
-- ingest.py  : Parse PDF and create chunked JSON (pages, tables, figures).
-- index.py   : Build FAISS index from chunks (creates index.faiss and metadata.json).
-- query.py   : Retrieve top-k chunks for a query and call Groq to generate an answer.
-- utils.py   : Helper functions for chunking & serialization.
-
-## Quick usage
+## Steps
 1. Install dependencies:
-   ```
+   ```bash
    pip install -r requirements.txt
    ```
-2. Run ingestion:
-   ```
+2. Download a quantized model from HuggingFace and place in `./models/`.
+   Example: https://huggingface.co/TheBloke/Mistral-7B-Instruct-v0.2-GGUF
+3. Ingest PDF:
+   ```bash
    python ingest.py --pdf "2022 Q3 AAPL.pdf" --out chunks.json
    ```
-3. Build index:
-   ```
+4. Build FAISS index:
+   ```bash
    python index.py --chunks chunks.json --out_dir ./index_data
    ```
-4. Query with Groq:
-   ```
-   export GROQ_API_KEY='your_key_here'
-   python query.py --index_dir ./index_data --query "How much were iPhone net sales for the three months ended June 25, 2022?"
+5. Query locally:
+   ```bash
+   python query.py --index_dir ./index_data --query "How much were iPhone net sales for the three months ended June 25, 2022?" --model_path ./models/mistral-7b-instruct-v0.2.Q4_K_M.gguf
    ```

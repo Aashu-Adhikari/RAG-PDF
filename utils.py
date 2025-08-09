@@ -1,5 +1,4 @@
-import re
-import json
+import re, json
 
 def chunk_text(txt, max_chars=2000, overlap=200):
     if not txt:

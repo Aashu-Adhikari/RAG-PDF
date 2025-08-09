@@ -3,6 +3,6 @@ pdfplumber
 pandas
 sentence-transformers
 faiss-cpu
-groq
 tqdm
+llama-cpp-python
 reportlab
