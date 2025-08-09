@@ -1,0 +1,8 @@
+pymupdf
+pdfplumber
+pandas
+sentence-transformers
+faiss-cpu
+groq
+tqdm
+reportlab
